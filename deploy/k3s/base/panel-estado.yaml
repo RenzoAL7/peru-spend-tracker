@@ -1,0 +1,19 @@
+# Muestra este proyecto en el panel privado (k3s.renzoaguilar.dev): el panel
+# descubre el namespace por su etiqueta renzoaguilar.dev/panel y este enlace
+# le da lectura aquí. El rol (solo lectura, sin secrets ni exec) está en
+# apps/portafolio/estado/rbac.yaml.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: panel-estado-lectura
+  namespace: gasto-publico
+  labels:
+    app.kubernetes.io/name: portafolio-estado
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: portafolio-estado-lectura
+subjects:
+  - kind: ServiceAccount
+    name: portafolio-estado
+    namespace: portafolio

@@ -24,7 +24,9 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: postgres
-          image: postgres:17.6-alpine
+          # 17.6-alpine fijado por digest (índice multi-arquitectura): Docker Hub puede
+          # republicar un tag; un digest no cambia.
+          image: postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
           ports:
             - containerPort: 5432
           env:
@@ -42,12 +44,20 @@ spec:
             limits: {memory: 384Mi}
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
+  # Kubernetes completa apiVersion, kind, volumeMode y status en la plantilla. Si no se
+  # declaran, Argo CD muestra OutOfSync para siempre; el campo es inmutable y los
+  # valores son los que ya tiene el StatefulSet, así que aplicarlos no cambia nada.
   volumeClaimTemplates:
-    - metadata:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
         name: data
       spec:
         accessModes: [ReadWriteOnce]
         storageClassName: local-path
+        volumeMode: Filesystem
         resources:
           requests:
             storage: 2Gi
+      status:
+        phase: Pending

@@ -2,3 +2,12 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: gasto-publico
+  labels:
+    renzoaguilar.dev/panel: "true"
+    # baseline obligatorio; restricted solo avisa: Airflow y su Postgres corren como
+    # root (kubectl label --dry-run=server, 2026-12-06).
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    renzoaguilar.dev/nombre: Perú Budget Data Platform
