@@ -71,10 +71,12 @@ spec:
       labels: {app: airflow-api}
     spec:
       serviceAccountName: airflow
-      securityContext: {runAsUser: 50000, fsGroup: 50000}
+      # Usuario de la imagen oficial (50000, grupo 0); se declara para cumplir restricted.
+      securityContext: {runAsNonRoot: true, runAsUser: 50000, fsGroup: 50000, seccompProfile: {type: RuntimeDefault}}
       initContainers:
         - name: migrate
           image: ghcr.io/renzoal7/gasto-airflow:local
+          securityContext: &sc {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
           args: [db, migrate]
           envFrom: &env
             - configMapRef: {name: airflow-config}
@@ -85,6 +87,7 @@ spec:
       containers:
         - name: api
           image: ghcr.io/renzoal7/gasto-airflow:local
+          securityContext: *sc
           args: [api-server, --port, "8080", --workers, "1"]
           ports:
             - containerPort: 8080
@@ -116,10 +119,12 @@ spec:
       labels: {app: airflow-scheduler}
     spec:
       serviceAccountName: airflow
-      securityContext: {runAsUser: 50000, fsGroup: 50000}
+      # Usuario de la imagen oficial (50000, grupo 0); se declara para cumplir restricted.
+      securityContext: {runAsNonRoot: true, runAsUser: 50000, fsGroup: 50000, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: scheduler
           image: ghcr.io/renzoal7/gasto-airflow:local
+          securityContext: &sc {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
           args: [scheduler]
           envFrom: &env
             - configMapRef: {name: airflow-config}
@@ -131,6 +136,7 @@ spec:
             - {name: logs, mountPath: /opt/airflow/logs}
         - name: dag-processor
           image: ghcr.io/renzoal7/gasto-airflow:local
+          securityContext: *sc
           args: [dag-processor]
           envFrom: *env
           resources:

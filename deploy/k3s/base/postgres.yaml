@@ -22,6 +22,14 @@ spec:
       labels: {app: airflow-postgres}
     spec:
       automountServiceAccountToken: false
+      # La imagen arranca como root solo para ajustar los permisos del PGDATA y luego
+      # baja al usuario postgres (70). Los datos ya son de 70, así que arranca directo
+      # como 70 (igual que el Postgres de lima-rent, 2026-12-06).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: postgres
           # 17.6-alpine fijado por digest (índice multi-arquitectura): Docker Hub puede
@@ -36,6 +44,9 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef: {name: airflow-secrets, key: postgres-password}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           readinessProbe:
             exec:
               command: [pg_isready, -U, airflow]

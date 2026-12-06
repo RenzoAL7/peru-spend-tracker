@@ -32,4 +32,17 @@ for dag in bag.dags.values():
     if dag.get_task("update_search_index").env_vars != {"FASTEMBED_CACHE_PATH": "/data/models"}:
         print(f"{dag.dag_id}: el indice no apunta al modelo del volumen")
         sys.exit(1)
+    # El namespace exige Pod Security "restricted": un paso que no cumpla no arranca.
+    for task in dag.tasks:
+        pod_sc, sc = task.security_context, task.container_security_context
+        seccomp = getattr(pod_sc, "seccomp_profile", None)
+        caps = getattr(sc, "capabilities", None)
+        if not (
+            getattr(seccomp, "type", None) == "RuntimeDefault"
+            and getattr(sc, "run_as_non_root", None) is True
+            and getattr(sc, "allow_privilege_escalation", None) is False
+            and getattr(caps, "drop", None) == ["ALL"]
+        ):
+            print(f"{dag.dag_id}.{task.task_id}: no cumple Pod Security restricted")
+            sys.exit(1)
 print(f"{len(bag.dag_ids)} DAGs validos")

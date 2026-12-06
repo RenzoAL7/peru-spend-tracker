@@ -4,9 +4,10 @@ metadata:
   name: gasto-publico
   labels:
     renzoaguilar.dev/panel: "true"
-    # baseline obligatorio; restricted solo avisa: Airflow y su Postgres corren como
-    # root (kubectl label --dry-run=server, 2026-12-06).
-    pod-security.kubernetes.io/enforce: baseline
+    # restricted: todos los pods (Airflow, su Postgres, buscador, sitio y los pasos del
+    # pipeline que lanza el DAG) corren sin root, sin capacidades y con seccomp.
+    # tests/validate_dags.py comprueba los pasos del pipeline.
+    pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
   annotations:
