@@ -87,9 +87,11 @@ def step(
         volume_mounts=[MOUNT],
         container_resources=RESOURCES,
         # El volumen se comparte entre pods: todos deben usar la misma etiqueta SELinux.
+        # seccomp RuntimeDefault: el namespace exige Pod Security "restricted".
         security_context=k8s.V1PodSecurityContext(
             fs_group=1000,
             se_linux_options=k8s.V1SELinuxOptions(level="s0:c500,c501"),
+            seccomp_profile=k8s.V1SeccompProfile(type="RuntimeDefault"),
         ),
         container_security_context=k8s.V1SecurityContext(
             allow_privilege_escalation=False,

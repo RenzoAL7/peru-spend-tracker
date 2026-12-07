@@ -22,9 +22,19 @@ spec:
       labels: {app: airflow-postgres}
     spec:
       automountServiceAccountToken: false
+      # La imagen arranca como root solo para ajustar los permisos del PGDATA y luego
+      # baja al usuario postgres (70). Los datos ya son de 70, así que arranca directo
+      # como 70 (igual que el Postgres de lima-rent, 2026-12-06).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: postgres
-          image: postgres:17.6-alpine
+          # 17.6-alpine fijado por digest (índice multi-arquitectura): Docker Hub puede
+          # republicar un tag; un digest no cambia.
+          image: postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
           ports:
             - containerPort: 5432
           env:
@@ -34,6 +44,9 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef: {name: airflow-secrets, key: postgres-password}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           readinessProbe:
             exec:
               command: [pg_isready, -U, airflow]
@@ -42,12 +55,20 @@ spec:
             limits: {memory: 384Mi}
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
+  # Kubernetes completa apiVersion, kind, volumeMode y status en la plantilla. Si no se
+  # declaran, Argo CD muestra OutOfSync para siempre; el campo es inmutable y los
+  # valores son los que ya tiene el StatefulSet, así que aplicarlos no cambia nada.
   volumeClaimTemplates:
-    - metadata:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
         name: data
       spec:
         accessModes: [ReadWriteOnce]
         storageClassName: local-path
+        volumeMode: Filesystem
         resources:
           requests:
             storage: 2Gi
+      status:
+        phase: Pending

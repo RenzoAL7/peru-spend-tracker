@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: gasto-publico
 resources:
   - namespace.yaml
+  - panel-estado.yaml
   - config.yaml
   - storage.yaml
   - postgres.yaml

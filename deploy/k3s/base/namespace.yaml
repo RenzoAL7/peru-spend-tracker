@@ -2,3 +2,13 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: gasto-publico
+  labels:
+    renzoaguilar.dev/panel: "true"
+    # restricted: todos los pods (Airflow, su Postgres, buscador, sitio y los pasos del
+    # pipeline que lanza el DAG) corren sin root, sin capacidades y con seccomp.
+    # tests/validate_dags.py comprueba los pasos del pipeline.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    renzoaguilar.dev/nombre: Perú Budget Data Platform
