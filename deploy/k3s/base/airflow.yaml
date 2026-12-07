@@ -72,7 +72,11 @@ spec:
     spec:
       serviceAccountName: airflow
       # Usuario de la imagen oficial (50000, grupo 0); se declara para cumplir restricted.
-      securityContext: {runAsNonRoot: true, runAsUser: 50000, fsGroup: 50000, seccompProfile: {type: RuntimeDefault}}
+      # El volumen airflow-logs se comparte entre airflow-api y airflow-scheduler: con
+      # SELinux cada pod recibe una etiqueta MCS al azar y, al arrancar, el volumen pasa a
+      # la suya y el otro pod pierde acceso (Permission denied). Una etiqueta fija y común
+      # lo evita. Distinta de la de gasto-data (s0:c500,c501), que Airflow no monta.
+      securityContext: {runAsNonRoot: true, runAsUser: 50000, fsGroup: 50000, seccompProfile: {type: RuntimeDefault}, seLinuxOptions: {level: "s0:c502,c503"}}
       initContainers:
         - name: migrate
           image: ghcr.io/renzoal7/gasto-airflow:local
@@ -120,7 +124,11 @@ spec:
     spec:
       serviceAccountName: airflow
       # Usuario de la imagen oficial (50000, grupo 0); se declara para cumplir restricted.
-      securityContext: {runAsNonRoot: true, runAsUser: 50000, fsGroup: 50000, seccompProfile: {type: RuntimeDefault}}
+      # El volumen airflow-logs se comparte entre airflow-api y airflow-scheduler: con
+      # SELinux cada pod recibe una etiqueta MCS al azar y, al arrancar, el volumen pasa a
+      # la suya y el otro pod pierde acceso (Permission denied). Una etiqueta fija y común
+      # lo evita. Distinta de la de gasto-data (s0:c500,c501), que Airflow no monta.
+      securityContext: {runAsNonRoot: true, runAsUser: 50000, fsGroup: 50000, seccompProfile: {type: RuntimeDefault}, seLinuxOptions: {level: "s0:c502,c503"}}
       containers:
         - name: scheduler
           image: ghcr.io/renzoal7/gasto-airflow:local
