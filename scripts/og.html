@@ -1,5 +1,6 @@
-<!-- Imagen para compartir (dashboard/public/og.png). Requiere npm run vendor para las fuentes. Regenerar con:
-     "Brave Browser" --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1200,630 --screenshot=dashboard/public/og.png scripts/og.html -->
+<!-- Imagen para compartir (dashboard/public/og.png y, en inglés, og-en.png). Requiere npm run vendor para las fuentes. Regenerar con:
+     "Brave Browser" --headless=new --hide-scrollbars --allow-file-access-from-files --window-size=1200,630 --screenshot=dashboard/public/og.png scripts/og.html
+     Para la versión en inglés: --screenshot=dashboard/public/og-en.png "file://$PWD/scripts/og.html#en" -->
 <!doctype html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:Archivo;font-weight:100 900;src:url(../dashboard/public/vendor/fonts/archivo-latin-wght-normal.woff2)}
 @font-face{font-family:Plex;font-weight:500;src:url(../dashboard/public/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2)}
@@ -21,4 +22,12 @@ p{margin:22px 0 0;color:#a3aebc;font-size:24px;line-height:1.35}
 <div class="stats"><span><b>150 M</b>registros</span><span><b>2009–2026</b>años</span><span><b>SQL</b>en tu navegador</span></div></div>
 <div class="side"><span class="c">-- DuckDB-WASM</span><br><span class="k">SELECT</span> departamento,<br>&nbsp;&nbsp;<span class="k">ROUND</span>(<span class="n">100</span> * avance, <span class="n">1</span>)<br><span class="k">FROM</span> mart_region_anual<br><span class="k">WHERE</span> ano = <span class="n">2025</span>;
 <div class="bars"><div class="bar" style="width:98%"></div><div class="bar" style="width:92%"></div><div class="bar" style="width:86%"></div><div class="bar" style="width:79%"></div><div class="bar" style="width:71%"></div></div></div>
-</body></html>
+<script>
+if (location.hash === "#en") {
+  document.documentElement.lang = "en";
+  document.querySelector("h1").innerHTML = "Where do your<br>taxes go?";
+  document.querySelector("h1").style.fontSize = "88px"; // dos líneas: ocupa lo mismo que las tres en español
+  document.querySelector("p").textContent = "Budgets, spending and public works of 2,154 public entities in Peru, from official MEF data.";
+  document.querySelector(".stats").innerHTML = "<span><b>150M</b>records</span><span><b>2009–2026</b>years</span><span><b>SQL</b>in your browser</span>";
+}
+</script></body></html>
