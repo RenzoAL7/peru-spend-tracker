@@ -35,6 +35,8 @@ spec:
           # 17.6-alpine fijado por digest (índice multi-arquitectura): Docker Hub puede
           # republicar un tag; un digest no cambia.
           image: postgres:17.6-alpine@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+          # La base de Airflow es pequeña: 32 MB de caché en vez de los 128 MB por defecto.
+          args: [postgres, -c, shared_buffers=32MB]
           ports:
             - containerPort: 5432
           env:

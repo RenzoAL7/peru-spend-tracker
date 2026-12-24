@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import secrets
+import sys
 import threading
 
 import numpy as np
@@ -17,6 +18,9 @@ ORIGINS = [o for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o]
 TOKEN = os.getenv("SEARCH_TOKEN", "")
 TEXT = {"nombre", "entidad"}
 UNUSED = {"keys", "codigo"}
+# Filas por bloque al comparar: con bloques de varios MB, pedir y soltar esa memoria en cada uno
+# hacia la busqueda unas 20 veces mas lenta.
+BLOCK = 1024
 state: dict = {}
 lock = threading.Lock()
 
@@ -48,17 +52,33 @@ def ensure_loaded() -> dict:
         # nombres pasan a listas de Python y las columnas que la API no usa no se cargan.
         with np.load(INDEX_PATH, allow_pickle=False) as data:
             loaded = {
-                name: data[name].tolist() if name in TEXT else data[name]
+                name: texts(data[name]) if name in TEXT else data[name]
                 for name in data.files
                 if name not in UNUSED
             }
+        # Los indices publicados antes de este cambio traen float32.
+        loaded["embeddings"] = loaded["embeddings"].astype(np.float16, copy=False)
         loaded.update(model=state["model"], version=version)
         state["index"] = loaded
         return loaded
 
 
+def texts(column: np.ndarray) -> list[str]:
+    """Lista con una sola copia de cada texto: hay 110 mil obras y unas 2 mil entidades."""
+    return [sys.intern(text) for text in column.tolist()]
+
+
+def similarity(embeddings: np.ndarray, query: np.ndarray) -> np.ndarray:
+    """Producto por bloques: numpy no acelera float16, asi que cada bloque pasa a float32."""
+    scores = np.empty(len(embeddings), dtype=np.float32)
+    for start in range(0, len(embeddings), BLOCK):
+        block = embeddings[start:start + BLOCK].astype(np.float32)
+        scores[start:start + BLOCK] = block @ query
+    return scores
+
+
 def rank(embeddings: np.ndarray, query: np.ndarray, mask: np.ndarray, limit: int) -> np.ndarray:
-    scores = (embeddings @ query).copy()
+    scores = similarity(embeddings, query)
     scores[~mask] = -np.inf
     limit = min(limit, int(mask.sum()))
     if limit == 0:

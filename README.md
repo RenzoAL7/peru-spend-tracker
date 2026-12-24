@@ -59,11 +59,12 @@ flowchart LR
 
 ## AI model
 
-The public works search uses a pretrained multilingual model: [`paraphrase-multilingual-MiniLM-L12-v2`](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2), in quantized ONNX format.
+The public works search uses a pretrained multilingual model: [`paraphrase-multilingual-MiniLM-L12-v2`](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2), in half-precision ONNX format, with its vocabulary trimmed to Spanish.
 
 - **What it does:** converts each project name into a 384-dimension vector, so "posta médica" (clinic) finds "puesto de salud" (health post) even though the words differ.
 - **Where it runs:** in a CPU-only FastAPI pod that is ARM64-compatible, with no GPU or paid services.
-- **How it is distributed:** the 221 MB package lives in the bucket. The pod downloads it at startup and verifies its SHA-256, which keeps the Docker image small.
+- **Trimmed vocabulary:** the original model covers about 50 languages with 250,002 tokens. Keeping the 74,690 that can appear in Spanish text cuts each search replica from about 840 to 420 MiB of RAM. Spanish text produces the same vectors as before.
+- **How it is distributed:** the 89 MB package lives in the bucket. The pod downloads it at startup and verifies its SHA-256, which keeps the Docker image small.
 - **Evaluation:** across 10 sample queries, top-10 relevance rose from 44% to 94% after lowercasing the text and removing locations. This is a small test, measured with keywords.
 - **Discarded:** a topic classifier built with this model matched the official classification only 52% of the time, and that classification already exists. It did not reach production.
 

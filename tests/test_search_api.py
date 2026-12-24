@@ -50,3 +50,23 @@ def test_lee_el_indice_nuevo_sin_recargar_el_modelo(search):
     found = client.get("/buscar", params={"q": "posta medica"}).json()["resultados"]
     assert {obra["nombre"] for obra in found} == {"PUENTE", "POSTA"}
     assert len(search.model_loads) == 1
+
+
+def test_el_orden_en_media_precision_es_el_mismo(search):
+    # Mas de un bloque, para cubrir tambien los bordes entre bloques.
+    rng = np.random.default_rng(0)
+    size = search.BLOCK * 2 + 5
+    vectors = rng.normal(size=(size, 16)).astype(np.float32)
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    query = vectors[search.BLOCK]
+    scores = search.similarity(vectors.astype(np.float16), query)
+    assert np.allclose(scores, vectors @ query, atol=1e-3)
+    everything = np.ones(size, dtype=bool)
+    assert search.rank(vectors.astype(np.float16), query, everything, 1)[0] == search.BLOCK
+
+
+def test_convierte_los_indices_anteriores_y_no_repite_textos(search):
+    write_index(Path(search.INDEX_PATH), ["PUENTE", "POSTA"])
+    loaded = search.ensure_loaded()
+    assert loaded["embeddings"].dtype == np.float16
+    assert loaded["entidad"][0] is loaded["entidad"][1]
