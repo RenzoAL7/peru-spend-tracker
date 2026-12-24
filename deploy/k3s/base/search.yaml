@@ -69,7 +69,8 @@ spec:
             httpGet: {path: /healthz, port: 8080}
             periodSeconds: 30
           resources:
-            requests: {cpu: 100m, memory: 700Mi}
+            # En reposo usa unos 420 MiB. El límite cubre el pico al leer un índice nuevo.
+            requests: {cpu: 100m, memory: 500Mi}
             limits: {memory: 1500Mi}
           volumeMounts:
             - {name: data, mountPath: /models, subPath: models, readOnly: true}

@@ -8,13 +8,14 @@ import os
 import re
 from pathlib import Path
 
-import duckdb
 import numpy as np
 
 from .config import Settings
 
 log = logging.getLogger(__name__)
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+# Mismo modelo con el vocabulario recortado al espaniol (scripts/recortar_modelo.py).
+TRIMMED_MODEL = "minilm-es"
 _LOCATION = re.compile(
     r"(,?\s*(EN\s+)?(EL|LA|LOS|LAS|DEL)?\s*(LOCALIDAD|DISTRITO|PROVINCIA|DEPARTAMENTO|REGION"
     r"|CENTRO POBLADO|COMUNIDAD|ANEXO|CASERIO|SECTOR|AA\.?HH\.?|URBANIZACION)\b.*)$"
@@ -34,9 +35,13 @@ def unit(vectors: np.ndarray) -> np.ndarray:
 def load_model():
     from fastembed import TextEmbedding
 
+    cache = os.getenv("FASTEMBED_CACHE_PATH")
+    trimmed = Path(cache or ".") / TRIMMED_MODEL
     return TextEmbedding(
         MODEL_NAME,
-        cache_dir=os.getenv("FASTEMBED_CACHE_PATH"),
+        cache_dir=cache,
+        # Sin la version recortada (por ejemplo, en desarrollo) se usa la multilingue completa.
+        specific_model_path=str(trimmed) if trimmed.is_dir() else None,
         threads=int(os.getenv("DUCKDB_THREADS", "2")),
         local_files_only=os.getenv("MODEL_OFFLINE", "0") == "1",
     )
@@ -52,6 +57,9 @@ def index_path(settings: Settings) -> Path:
 
 def build_index(settings: Settings) -> Path:
     """Reutiliza embeddings previos y calcula solo los textos nuevos."""
+    # Aqui y no arriba: el buscador importa este modulo y no usa DuckDB (unos 30 MiB por replica).
+    import duckdb
+
     target = index_path(settings)
     target.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(settings.data_dir / "warehouse.duckdb"), read_only=True)
@@ -88,7 +96,8 @@ def build_index(settings: Settings) -> Path:
     np.savez_compressed(
         temp,
         keys=keys,
-        embeddings=np.stack([cache[k] for k in keys.tolist()]),
+        # Media precision: ocupa la mitad y el orden de los resultados no cambia.
+        embeddings=np.stack([cache[k] for k in keys.tolist()]).astype(np.float16),
         nombre=np.array(columns[0], dtype=str),
         departamento=np.array([v or "" for v in columns[1]], dtype=str),
         entidad_id=np.array(columns[2], dtype=str),

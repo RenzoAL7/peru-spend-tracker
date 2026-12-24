@@ -133,7 +133,8 @@ spec:
         - name: scheduler
           image: ghcr.io/renzoal7/gasto-airflow:local
           securityContext: &sc {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
-          args: [scheduler]
+          # Sin servidor de logs propio (unos 60 MiB): airflow-api los lee del volumen compartido.
+          args: [scheduler, --skip-serve-logs]
           envFrom: &env
             - configMapRef: {name: airflow-config}
             - secretRef: {name: airflow-env}

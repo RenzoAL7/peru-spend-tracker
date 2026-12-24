@@ -55,7 +55,9 @@ jobs:
           case "${{ matrix.image }}" in
             pipeline) docker run --rm check:pipeline gasto --help ;;
             search) docker run --rm check:search python -c "import app" ;;
-            airflow) docker run --rm check:airflow airflow version ;;
+            airflow)
+              # La imagen solo trae los proveedores que usan los DAGs: comprueba que no falte ninguno.
+              docker run --rm -v "$PWD:/repo:ro" -w /repo check:airflow python tests/validate_dags.py ;;
             site)
               docker run -d --name site-check --read-only --tmpfs /tmp:rw,noexec,nosuid,size=32m \
                 --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8088:8080 check:site

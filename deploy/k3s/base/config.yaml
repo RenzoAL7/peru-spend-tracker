@@ -11,4 +11,5 @@ data:
   S3_BUCKET: gasto-publico-peru
   FASTEMBED_CACHE_PATH: /models
   MODEL_OFFLINE: "1"
-  MODEL_SHA256: 5a08e50ef4ad9ced29d50e8174d8caf43011cb487f433074ff9d313fd0868f98
+  # Modelo recortado al español; se genera con scripts/recortar_modelo.py.
+  MODEL_SHA256: 117ae485c4d814ccd37e269da375d7b6e9b1d95aab7904e0f373ac672ec292c6
