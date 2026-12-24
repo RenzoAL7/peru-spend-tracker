@@ -70,3 +70,14 @@ def test_convierte_los_indices_anteriores_y_no_repite_textos(search):
     loaded = search.ensure_loaded()
     assert loaded["embeddings"].dtype == np.float16
     assert loaded["entidad"][0] is loaded["entidad"][1]
+
+
+def test_no_queda_listo_si_el_modelo_falla(search, monkeypatch):
+    def broken(*_):
+        raise AttributeError("encode_batch")
+
+    write_index(Path(search.INDEX_PATH), ["PUENTE"])
+    monkeypatch.setattr(search, "embed", broken)
+    client = TestClient(search.app, raise_server_exceptions=False)
+    assert client.get("/readyz").status_code == 500
+    assert client.get("/readyz").status_code == 500

@@ -12,4 +12,4 @@ data:
   FASTEMBED_CACHE_PATH: /models
   MODEL_OFFLINE: "1"
   # Modelo recortado al español; se genera con scripts/recortar_modelo.py.
-  MODEL_SHA256: 117ae485c4d814ccd37e269da375d7b6e9b1d95aab7904e0f373ac672ec292c6
+  MODEL_SHA256: 1da11d1a750bc2ae2555498aa47c66da2d7eca0606f1c40c8921392c36e34359
