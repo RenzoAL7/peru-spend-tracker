@@ -47,7 +47,11 @@ def ensure_loaded() -> dict:
         # Libera el indice anterior primero: dos a la vez arriesgan el limite de memoria del pod.
         state.pop("index", None)
         if "model" not in state:
-            state["model"] = load_model()
+            model = load_model()
+            # Consulta de prueba: si el modelo no funciona, /readyz falla, el pod no queda listo y
+            # siguen atendiendo los anteriores.
+            embed(model, ["posta medica"])
+            state["model"] = model
         # numpy guarda cada texto con el ancho del mas largo (4 bytes por caracter): los
         # nombres pasan a listas de Python y las columnas que la API no usa no se cargan.
         with np.load(INDEX_PATH, allow_pickle=False) as data:

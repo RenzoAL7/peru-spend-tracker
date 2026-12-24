@@ -43,6 +43,9 @@ data:
   # cada 30 s ni que el scheduler despierte cada segundo.
   AIRFLOW__DAG_PROCESSOR__PARSING_PROCESSES: "1"
   AIRFLOW__DAG_PROCESSOR__MIN_FILE_PROCESS_INTERVAL: "300"
+  # El proceso principal no retiene los módulos que importan los DAGs (unos 70 MiB). Cada
+  # relectura tarda cerca de 1 s más, una vez cada 5 minutos.
+  AIRFLOW__DAG_PROCESSOR__PARSING_PRE_IMPORT_MODULES: "False"
   AIRFLOW__SCHEDULER__SCHEDULER_IDLE_SLEEP_TIME: "5"
   GASTO_NAMESPACE: gasto-publico
   PIPELINE_MEMORY_LIMIT: 5Gi

@@ -100,7 +100,7 @@ docker run --rm -p 8088:8080 -v "$DATA_DIR/published:/data/published:ro" site
 
 ## Búsqueda semántica
 
-El buscador usa el modelo multilingüe con el vocabulario recortado a lo que se escribe en español (de 250 002 a 74 690 tokens). Un texto en español se divide igual y da el mismo vector que con el modelo completo, así que el índice no se recalcula. Cada réplica baja de unos 840 a 420 MiB.
+El buscador usa el modelo multilingüe con el vocabulario recortado a lo que se escribe en español (de 250 002 a 74 690 tokens). Un texto en español se divide igual y da el mismo vector que con el modelo completo, así que el índice no se recalcula. Los pesos se leen mapeados del volumen: las dos réplicas comparten una sola copia de 118 MiB y cada una ocupa unos 300 MiB más, frente a los 840 MiB del modelo completo. Un pod solo queda listo después de una consulta de prueba.
 
 Para regenerarlo, descarga los archivos que indica `scripts/recortar_modelo.py` y ejecuta:
 
@@ -108,6 +108,6 @@ Para regenerarlo, descarga los archivos que indica `scripts/recortar_modelo.py` 
 uv run --no-project --with onnx python scripts/recortar_modelo.py <origen> <destino>
 ```
 
-Sube `model.tar.gz` al bucket como `models/minilm-es/model.tar.gz` **antes** de fusionar un cambio de `MODEL_SHA256`: el pod nuevo no arranca si el archivo falta o no coincide, y mientras tanto siguen atendiendo los anteriores. El modelo completo queda en `models/paraphrase-multilingual-MiniLM-L12-v2/` por si hay que volver atrás.
+Sube `model.tar.gz` al bucket como `models/minilm-es-v2/model.tar.gz` **antes** de fusionar un cambio de `MODEL_SHA256`: el pod nuevo no arranca si el archivo falta o no coincide, y mientras tanto siguen atendiendo los anteriores. Si cambia el formato, usa una carpeta nueva (`MODEL_KEY` y `TRIMMED_MODEL`): así una versión anterior del buscador sigue encontrando la suya. El modelo completo queda en `models/paraphrase-multilingual-MiniLM-L12-v2/`.
 
 En el clúster, Nginx reenvía la búsqueda al pod `gasto-search` y una NetworkPolicy impide cualquier otro acceso. Sin buscador disponible, la página funciona y oculta esa casilla.

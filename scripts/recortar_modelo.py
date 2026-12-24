@@ -5,15 +5,18 @@ El modelo multilingue trae 250 002 tokens de unos 50 idiomas. El tokenizador com
 formados por letras del espaniol, digitos y signos. La red y los pesos de esos tokens no cambian:
 un texto en espaniol se divide igual y produce el mismo vector, asi que el indice sigue sirviendo.
 
+Los pesos de la red pasan de float16 a float32, que es como los calcula la CPU, y se guardan en
+model.data. Asi onnxruntime los lee mapeados del disco y las replicas comparten una sola copia.
+
 Uso (onnx solo hace falta aqui, no en las imagenes):
 
     uv run --no-project --with onnx python scripts/recortar_modelo.py ORIGEN DESTINO
 
-ORIGEN: carpeta con model_optimized.onnx, tokenizer.json, config.json, tokenizer_config.json y
-special_tokens_map.json de Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q
+ORIGEN: carpeta con model_optimized.onnx y tokenizer.json de
+Qdrant/paraphrase-multilingual-MiniLM-L12-v2-onnx-Q
 (revision faf4aa4225822f3bc6376869cb1164e8e3feedd0).
-DESTINO: carpeta donde se escriben minilm-es/ y model.tar.gz. Al final imprime el SHA-256 que va en
-MODEL_SHA256 (deploy/k3s/base/config.yaml).
+DESTINO: carpeta donde se escriben minilm-es-v2/ y model.tar.gz. Al final imprime el SHA-256 que va
+en MODEL_SHA256 (deploy/k3s/base/config.yaml).
 """
 
 from __future__ import annotations
@@ -21,13 +24,12 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
-import shutil
 import string
 import sys
 import tarfile
 from pathlib import Path
 
-NAME = "minilm-es"
+NAME = "minilm-es-v2"
 EMBEDDINGS = "embeddings.word_embeddings.weight"
 # clean_name pasa todo a minusculas: las mayusculas nunca llegan al tokenizador. Las tildes graves y
 # dieresis aparecen en erratas del MEF ("vìa", "prövincial"). Los tres ultimos son las tildes
@@ -65,7 +67,7 @@ def trim_tokenizer(tokenizer: dict, keep: list[int]) -> dict:
 def trim_model(source: Path, target: Path, keep: list[int]) -> None:
     import numpy as np
     import onnx
-    from onnx import numpy_helper
+    from onnx import TensorProto, helper, numpy_helper
 
     model = onnx.load(source)
     table = next(t for t in model.graph.initializer if t.name == EMBEDDINGS)
@@ -74,7 +76,25 @@ def trim_model(source: Path, target: Path, keep: list[int]) -> None:
         raise RuntimeError(f"La tabla de embeddings se usa en {users}: no se puede recortar")
     rows = numpy_helper.to_array(table)[np.array(keep)]
     table.CopyFrom(numpy_helper.from_array(rows, EMBEDDINGS))
-    onnx.save(model, target)
+
+    # La tabla sigue en float16: solo se leen las filas de cada texto y se convierten al salir.
+    for tensor in model.graph.initializer:
+        if tensor.data_type == TensorProto.FLOAT16 and tensor.name != EMBEDDINGS:
+            weights = numpy_helper.to_array(tensor).astype(np.float32)
+            tensor.CopyFrom(numpy_helper.from_array(weights, tensor.name))
+    position, gather = next(
+        (i, node) for i, node in enumerate(model.graph.node) if EMBEDDINGS in node.input
+    )
+    output = gather.output[0]
+    gather.output[0] = f"{output}_float16"
+    cast = helper.make_node("Cast", [gather.output[0]], [output], to=TensorProto.FLOAT)
+    model.graph.node.insert(position + 1, cast)
+    for value in [*model.graph.value_info, *model.graph.output]:
+        if value.type.tensor_type.elem_type == TensorProto.FLOAT16:
+            value.type.tensor_type.elem_type = TensorProto.FLOAT
+    onnx.save(
+        model, target, save_as_external_data=True, location="model.data", size_threshold=1024
+    )
 
 
 def pack(folder: Path, archive: Path) -> str:
@@ -104,9 +124,7 @@ def main(source: Path, target: Path) -> None:
     (folder / "tokenizer.json").write_text(
         json.dumps(trimmed, ensure_ascii=False), encoding="utf-8"
     )
-    for name in ("config.json", "tokenizer_config.json", "special_tokens_map.json"):
-        shutil.copyfile(source / name, folder / name)
-    trim_model(source / "model_optimized.onnx", folder / "model_optimized.onnx", keep)
+    trim_model(source / "model_optimized.onnx", folder / "model.onnx", keep)
     archive = target / "model.tar.gz"
     digest = pack(folder, archive)
     print(f"Tokens: {len(tokenizer['model']['vocab'])} -> {len(keep)}")

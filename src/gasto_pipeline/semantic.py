@@ -6,6 +6,7 @@ import hashlib
 import logging
 import os
 import re
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +16,7 @@ from .config import Settings
 log = logging.getLogger(__name__)
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # Mismo modelo con el vocabulario recortado al espaniol (scripts/recortar_modelo.py).
-TRIMMED_MODEL = "minilm-es"
+TRIMMED_MODEL = "minilm-es-v2"
 _LOCATION = re.compile(
     r"(,?\s*(EN\s+)?(EL|LA|LOS|LAS|DEL)?\s*(LOCALIDAD|DISTRITO|PROVINCIA|DEPARTAMENTO|REGION"
     r"|CENTRO POBLADO|COMUNIDAD|ANEXO|CASERIO|SECTOR|AA\.?HH\.?|URBANIZACION)\b.*)$"
@@ -32,17 +33,54 @@ def unit(vectors: np.ndarray) -> np.ndarray:
     return vectors / np.clip(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-9, None)
 
 
+class Encoder:
+    """Modelo recortado, leido del disco en vez de copiado a la RAM.
+
+    onnxruntime mapea model.data en memoria: las replicas del mismo nodo comparten una sola copia de
+    los pesos. Para eso hay que desactivar el preempaquetado, que haria una copia por proceso y que
+    fastembed no permite configurar.
+    """
+
+    def __init__(self, folder: Path, threads: int) -> None:
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = threads
+        options.inter_op_num_threads = 1
+        options.enable_cpu_mem_arena = False
+        options.add_session_config_entry("session.disable_prepacking", "1")
+        # El truncado a 128 tokens y el relleno vienen definidos en tokenizer.json.
+        self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
+        self.session = ort.InferenceSession(
+            str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"]
+        )
+
+    def embed(self, texts: list[str], batch_size: int = 64) -> Iterator[np.ndarray]:
+        for start in range(0, len(texts), batch_size):
+            encoded = self.tokenizer.encode_batch(texts[start:start + batch_size])
+            ids = np.array([e.ids for e in encoded], dtype=np.int64)
+            mask = np.array([e.attention_mask for e in encoded], dtype=np.int64)
+            hidden = self.session.run(None, {
+                "input_ids": ids, "attention_mask": mask, "token_type_ids": np.zeros_like(ids),
+            })[0]
+            weights = mask[:, :, None].astype(np.float32)
+            yield from (hidden * weights).sum(axis=1) / weights.sum(axis=1)
+
+
 def load_model():
+    cache = os.getenv("FASTEMBED_CACHE_PATH")
+    threads = int(os.getenv("DUCKDB_THREADS", "2"))
+    trimmed = Path(cache or ".") / TRIMMED_MODEL
+    if trimmed.is_dir():
+        return Encoder(trimmed, threads)
+    # Sin la version recortada (por ejemplo, en desarrollo) se usa la multilingue completa.
     from fastembed import TextEmbedding
 
-    cache = os.getenv("FASTEMBED_CACHE_PATH")
-    trimmed = Path(cache or ".") / TRIMMED_MODEL
     return TextEmbedding(
         MODEL_NAME,
         cache_dir=cache,
-        # Sin la version recortada (por ejemplo, en desarrollo) se usa la multilingue completa.
-        specific_model_path=str(trimmed) if trimmed.is_dir() else None,
-        threads=int(os.getenv("DUCKDB_THREADS", "2")),
+        threads=threads,
         local_files_only=os.getenv("MODEL_OFFLINE", "0") == "1",
     )
 

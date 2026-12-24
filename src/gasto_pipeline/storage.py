@@ -24,7 +24,7 @@ LAYERS = {
 }
 # Estas capas cambian conservando el tamanio, asi que siempre se reemplazan.
 ALWAYS_REPLACED = {"gold", "manifests"}
-MODEL_KEY = "models/minilm-es/model.tar.gz"
+MODEL_KEY = "models/minilm-es-v2/model.tar.gz"
 
 
 def _client():
